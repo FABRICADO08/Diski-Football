@@ -11,16 +11,24 @@ class DatabaseInitializer(private val database: DiskiDatabase) {
 
     suspend fun populateIfNeeded() = withContext(Dispatchers.IO) {
         val teamCount = database.teamDao().getTeamCount()
-        Log.d(tag, "Current team count in database: $teamCount")
+        val currentPlayers = database.playerDao().getPlayerCount()
+        Log.d(tag, "Current database state: $teamCount teams, $currentPlayers players")
 
         if (teamCount == 0) {
             Log.d(tag, "Seeding South African football database...")
             seedAllData()
             Log.d(tag, "Database seeding complete!")
-        } else if (database.leagueTableDao().getTotalTableCount() == 0) {
+        } else {
+            // Update real rosters for all clubs
             val teams = SouthAfricanTeamsData.allTeams
-            val leagueTables = SouthAfricanTournamentsData.generateInitialLeagueTables(teams)
-            database.leagueTableDao().insertAll(leagueTables)
+            database.teamDao().insertAll(teams)
+            val realPlayers = SouthAfricanPlayersData.generateAllPlayers(teams)
+            database.playerDao().insertAll(realPlayers)
+
+            if (database.leagueTableDao().getTotalTableCount() == 0) {
+                val leagueTables = SouthAfricanTournamentsData.generateInitialLeagueTables(teams)
+                database.leagueTableDao().insertAll(leagueTables)
+            }
         }
     }
 
